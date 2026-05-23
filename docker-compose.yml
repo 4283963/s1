@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  python-backend:
+    build:
+      context: ./python-backend
+      dockerfile: Dockerfile
+    container_name: guji-python-backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./python-backend/uploads:/app/uploads
+      - ./python-backend/processed:/app/processed
+      - ./python-backend/tiles:/app/tiles
+    environment:
+      - TILE_SIZE=256
+    networks:
+      - guji-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  java-backend:
+    build:
+      context: ./java-backend
+      dockerfile: Dockerfile
+    container_name: guji-java-backend
+    ports:
+      - "8081:8081"
+    environment:
+      - APP_PYTHON_SERVICE_BASE-URL=http://python-backend:8000
+    depends_on:
+      python-backend:
+        condition: service_healthy
+    networks:
+      - guji-network
+
+  vue-frontend:
+    build:
+      context: ./vue-frontend
+      dockerfile: Dockerfile
+    container_name: guji-vue-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - java-backend
+    networks:
+      - guji-network
+
+networks:
+  guji-network:
+    driver: bridge
